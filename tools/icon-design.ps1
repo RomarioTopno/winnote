@@ -130,12 +130,57 @@ function Render-Variant([string]$name, [int]$s) {
     $g.Dispose(); return $bmp
 }
 
-# Tray: single-colour glyph, white for a dark taskbar, near-black for a light one.
+# ---- Tray icon: paper clip from Microsoft's Fluent System Icons ("Attach", MIT; see tray-icon\LICENSE.txt) ----
+
+# Reads the outline of a simple SVG icon (absolute M/L/H/V/C/Z commands only) into a GraphicsPath.
+function Read-SvgPath([string]$file) {
+    $p = New-Object System.Drawing.Drawing2D.GraphicsPath ([System.Drawing.Drawing2D.FillMode]::Winding)
+    $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    foreach ($node in ([xml](Get-Content -Raw -LiteralPath $file)).GetElementsByTagName('path')) {
+        [float]$x = 0; [float]$y = 0
+        foreach ($seg in [regex]::Matches($node.GetAttribute('d'), '([A-Za-z])([^A-Za-z]*)')) {
+            $cmd = $seg.Groups[1].Value
+            $n = @([regex]::Matches($seg.Groups[2].Value, '-?(\d+\.?\d*|\.\d+)') | ForEach-Object { [float]::Parse($_.Value, $inv) })
+            switch -CaseSensitive ($cmd) {
+                'M' { $p.StartFigure(); $x = $n[0]; $y = $n[1] }
+                'L' { for ($i = 0; $i -lt $n.Count; $i += 2) { $p.AddLine($x, $y, $n[$i], $n[$i + 1]); $x = $n[$i]; $y = $n[$i + 1] } }
+                'H' { $p.AddLine($x, $y, $n[0], $y); $x = $n[0] }
+                'V' { $p.AddLine($x, $y, $x, $n[0]); $y = $n[0] }
+                'C' {
+                    for ($i = 0; $i -lt $n.Count; $i += 6) {
+                        $p.AddBezier($x, $y, $n[$i], $n[$i + 1], $n[$i + 2], $n[$i + 3], $n[$i + 4], $n[$i + 5])
+                        $x = $n[$i + 4]; $y = $n[$i + 5]
+                    }
+                }
+                'Z' { $p.CloseFigure() }
+                default { throw "Unsupported SVG path command '$cmd' in $file" }
+            }
+        }
+    }
+    return , $p
+}
+
+# Single-colour glyph, white for a dark taskbar, near-black for a light one.
+# Each size uses the drawing made for it, so the lines stay sharp (40 px = the 20 px drawing x2).
 function Render-Tray([int]$s, [bool]$darkTaskbar) {
-    $bmp, $g = New-Canvas $s
+    $grid = if ($s -eq 40) { 20 } else { $s }
     $col = if ($darkTaskbar) { C '#FFFFFF' } else { C '#1B1B1F' }
-    Draw-Glyph $g 0 0 $s $col $col 1.6
-    $g.Dispose(); return $bmp
+    # Draw at 8x, then average each 8x8 block: GDI+ is too coarse for curves this small.
+    $k = 8
+    $big, $g = New-Canvas ($s * $k)
+    $g.ScaleTransform($s * $k / $grid, $s * $k / $grid)
+    $g.FillPath((New-Object System.Drawing.SolidBrush $col), (Read-SvgPath (Join-Path $PSScriptRoot "tray-icon\attach_$grid.svg")))
+    $g.Dispose()
+    $bmp = New-Object System.Drawing.Bitmap $s, $s, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    for ($y = 0; $y -lt $s; $y++) {
+        for ($x = 0; $x -lt $s; $x++) {
+            $sum = 0
+            for ($j = 0; $j -lt $k; $j++) { for ($i = 0; $i -lt $k; $i++) { $sum += $big.GetPixel($x * $k + $i, $y * $k + $j).A } }
+            $a = [int]($sum / ($k * $k))
+            if ($a -gt 0) { $bmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($a, $col)) }
+        }
+    }
+    $big.Dispose(); return $bmp
 }
 
 function Get-PngBytes($bmp) {
