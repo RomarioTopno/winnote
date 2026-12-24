@@ -1,7 +1,7 @@
 # Generates WinNote's icons from the line-icon design in icon-design.ps1:
 #   src/WinNote/Assets/WinNote.ico    app icon (Graphite tile), 16..256 px
-#   src/WinNote/Assets/TrayDark.ico   tray icon for a dark taskbar (white line glyph)
-#   src/WinNote/Assets/TrayLight.ico  tray icon for a light taskbar (dark line glyph)
+#   src/WinNote/Assets/TrayDark.ico   tray icon for a dark taskbar (white paper clip)
+#   src/WinNote/Assets/TrayLight.ico  tray icon for a light taskbar (dark paper clip)
 #   src/WinNote/Assets/*Logo.png      MSIX logos
 # Run with Windows PowerShell 5.1:  powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1
 . (Join-Path $PSScriptRoot 'icon-design.ps1')

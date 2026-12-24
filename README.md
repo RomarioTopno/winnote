@@ -75,7 +75,7 @@ Built with WinUI 3 (Windows App SDK), .NET 10 and Native AOT. The installer uses
 
 ## License
 
-[MIT](LICENSE): free to use, change and share.
+[MIT](LICENSE): free to use, change and share. The tray icon is from Microsoft's [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), also [MIT](tools/tray-icon/LICENSE.txt).
 
 ## About the name
 
